@@ -89,6 +89,7 @@ def compare(vals, scores, lengths, st, paired):
         st["changed"] += 1
         return
     paired["n"] += 1
+    paired["solutions"] += len(vals)
     for name in f:
         paired["unit_"+name] += f[name]
         paired["fixed_"+name] += g[name]
@@ -151,6 +152,14 @@ def main(path, paired_path=None):
         assert paired[k]["n"] == st["same_n"] == st["contested"] - st["changed"]
         assert paired[k]["pref_up"] == st["same_increase"]
         assert paired[k]["pref_down"] == st["same_decrease"]
+        # Cache Greedy's original scores. Bound new queries without
+        # assuming an order for the second round.
+        same = paired[k]
+        uncached = st["unit_calls_all"] - st["unit_calls_greedy"]
+        remaining = same["solutions"] - same["unit_greedy"]
+        same["new_same_lower"] = max(0, same["fixed_free"] - same["unit_greedy"])
+        same["new_changed_upper"] = uncached - remaining
+        assert 0 <= same["new_same_lower"] <= remaining <= uncached
     if paired_path is not None:
         with paired_path.open("x") as out:
             print(json.dumps(paired, indent=2, sort_keys=True), file=out)
