@@ -58,7 +58,9 @@ def record(row, k, stats):
     for i in range(k - 8, 2*k - 8):
         text, steps = row["completions"][i], row["scores"][i]
         a = answer_key(text)
-        if not a or not steps:
+        if not steps:
+            raise ValueError("Missing step scores in the selected slots")
+        if not a:
             continue
         assert all(0 <= x <= 1 for x in steps)
         first.setdefault(a, extract_answer(text, "math500"))

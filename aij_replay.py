@@ -1,8 +1,8 @@
 """AIJ replay: python aij_replay.py h4.parquet > replay.json (Python 3.10)."""
+import argparse
 import hashlib
 import json
 import math
-import sys
 from collections import Counter, defaultdict
 from itertools import accumulate
 from pathlib import Path
@@ -59,6 +59,7 @@ def evaluate(vals, scores, lengths, label, st):
     ordered = {v: sorted(xs, reverse=v == winner) for v, xs in groups.items()}
     free = sum(certificate(ordered, winner).values())
     st[label+"_free"] += free
+    calls = {"free": free}
     for kind, costs in [("calls", [1]*len(vals)), ("bytes", lengths)]:
         key = label + "_" + kind + "_"
         target, opt = prefix_optimum(vals, costs, weights)
@@ -73,17 +74,26 @@ def evaluate(vals, scores, lengths, label, st):
             if mode in ("lazy", "pair"):
                 assert cost <= 2*opt
             st[key+mode] += cost
+            if kind == "calls":
+                calls[mode] = cost
     margin = totals[winner]-max(x for v, x in totals.items() if v != winner)
-    return winner, margin, plan, groups, free
+    calls["pref"] = sum(plan.values())
+    return winner, margin, plan, groups, calls
 
 
-def compare(vals, scores, lengths, st):
+def compare(vals, scores, lengths, st, paired):
     runs = [evaluate(vals, [a*x for x in scores], lengths, name, st)
             for a, name in ((1., "unit"), (EXPONENT, "fixed"))]
     (w, m, old, _, f), (v, n, new, groups, g) = runs
     if w != v:
         st["changed"] += 1
         return
+    paired["n"] += 1
+    for name in f:
+        paired["unit_"+name] += f[name]
+        paired["fixed_"+name] += g[name]
+        paired[name+"_up"] += int(g[name] > f[name])
+        paired[name+"_down"] += int(g[name] < f[name])
     band = "large" if min(m, n)*2 >= ONE else "small"
     cost, updated = sum(old.values()), sum(new.values())
     full = sum(groups[w])
@@ -100,16 +110,17 @@ def compare(vals, scores, lengths, st):
         st[prefix+"n"] += 1
         st[prefix+"before"] += cost
         st[prefix+"after"] += updated
-        st[prefix+"free_before"] += f
-        st[prefix+"free_after"] += g
+        st[prefix+"free_before"] += f["free"]
+        st[prefix+"free_after"] += g["free"]
         st[prefix+"increase"] += int(updated > cost)
         st[prefix+"decrease"] += int(updated < cost)
         st[prefix+"increase_forced_rival"] += int(updated > cost and forced)
 
 
-def main(path):
+def main(path, paired_path=None):
     assert hashlib.sha256(path.read_bytes()).hexdigest() == SHA
     result = defaultdict(Counter)
+    paired = defaultdict(Counter)
     seen = set()
     for batch in pq.ParquetFile(path).iter_batches(
             batch_size=2, use_threads=False, columns=["unique_id", "completions", "scores"]):
@@ -123,7 +134,9 @@ def main(path):
                 for j in range(k-8, 2*k-8):
                     text, steps = row["completions"][j], row["scores"][j]
                     val = answer_key(text)
-                    if not val or not steps:
+                    if not steps:
+                        raise ValueError("Missing step scores in the selected slots")
+                    if not val:
                         continue
                     assert all(0 <= p <= 1 for p in steps)
                     vals.append(val)
@@ -132,10 +145,21 @@ def main(path):
                 st["eligible"] += len(vals)
                 if len(set(vals)) > 1:
                     st["contested"] += 1
-                    compare(vals, scores, lengths, st)
+                    compare(vals, scores, lengths, st, paired[k])
     assert len(seen) == 500
+    for k, st in result.items():
+        assert paired[k]["n"] == st["same_n"] == st["contested"] - st["changed"]
+        assert paired[k]["pref_up"] == st["same_increase"]
+        assert paired[k]["pref_down"] == st["same_decrease"]
+    if paired_path is not None:
+        with paired_path.open("x") as out:
+            print(json.dumps(paired, indent=2, sort_keys=True), file=out)
     print(json.dumps(result, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("archive", type=Path)
+    parser.add_argument("--paired", type=Path, help="New JSON file for votes with identical winners")
+    args = parser.parse_args()
+    main(args.archive, args.paired)

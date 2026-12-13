@@ -15,19 +15,19 @@ Run the small unit cases with `python -m unittest test_scale_queries`.
 Use Python 3.10 and PyArrow 25.0.1. From the [public completion archive](https://huggingface.co/datasets/HuggingFaceH4/Llama-3.2-3B-Instruct-best-of-N-completions/tree/ececaacab21564bc1b89c334e14185d8f4e605eb), select the seed 1 directory with 256 completions, temperature 0.8 and aggregation strategy last. Run from the directory containing the scripts:
 
 ```sh
-python aij_replay.py train-00000-of-00001.parquet > results.json
+python aij_replay.py train-00000-of-00001.parquet --paired paired.json > results.json
 diff -u replay.json results.json
 ```
 
 For votes with the same winner, compare `same_before` with `same_after` and `same_free_before` with `same_free_after`. For all contested votes, `unit_calls_*` and `fixed_calls_*` count queries at the two exponents. The suffix `pair` denotes eager scoring and `opt` gives the minimum under generation order within each answer.
 
-To isolate lazy scoring on unchanged votes, add this line immediately before `band =` in `compare` and run again:
+The new file `paired.json` reports only contested votes where both scales select the same answer. Each row in the paper uses one pool size. Compare `unit_lazy` with `fixed_free` to see how many queries the original scale saves against the best unrestricted schedule on the second scale. For each method, `_up` and `_down` count questions requiring more and fewer queries after rescaling.
 
-```python
-    st["same_lazy"] += certified_vote(vals, [1]*len(vals), list(map(math.exp, scores)).__getitem__, "lazy")[1]
-```
-
-At 64 solutions, `same_lazy` is 5,571 and `same_free_after` is 7,485 on the same 413 questions.
+| Solutions | Same winner | Lazy, original | Unrestricted minimum, rescaled |
+| ---: | ---: | ---: | ---: |
+| 16 | 368 | 1939 | 2424 |
+| 32 | 397 | 3145 | 4213 |
+| 64 | 413 | 5571 | 7485 |
 
 ## Answer accuracy
 
