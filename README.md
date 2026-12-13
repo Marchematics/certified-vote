@@ -10,7 +10,7 @@ For a scale chosen later, `all_scales(answers, query)` returns the scores to kee
 
 Run the small unit cases with `python -m unittest test_scale_queries`.
 
-## Reproduce the MATH-500 tables
+## Replay the public Llama votes on MATH-500
 
 Use Python 3.10 and PyArrow 25.0.1. From the [public completion archive](https://huggingface.co/datasets/HuggingFaceH4/Llama-3.2-3B-Instruct-best-of-N-completions/tree/ececaacab21564bc1b89c334e14185d8f4e605eb), select the seed 1 directory with 256 completions, temperature 0.8 and aggregation strategy last. Run from the directory containing the scripts:
 
@@ -28,3 +28,15 @@ To isolate lazy scoring on unchanged votes, add this line immediately before `ba
 ```
 
 At 64 solutions, `same_lazy` is 5,571 and `same_free_after` is 7,485 on the same 413 questions.
+
+## Answer accuracy
+
+Install Math-Verify and run `python answer_accuracy.py train-00000-of-00001.parquet` on the same archive. The script grades the first extracted answer in each winning group. The keys `mean_to_power_*` and `minimum_to_power_*` split changed answers by correctness before and after the switch.
+
+| Solutions | Mean correct | Power correct | Minimum correct |
+| ---: | ---: | ---: | ---: |
+| 8 | 288 | 290 | 291 |
+| 16 | 313 | 317 | 317 |
+| 32 | 319 | 323 | 323 |
+
+Each row covers the same 500 questions with distinct solution positions. The 64-solution extension also reports transitions for the 56 decisions that changed between Mean and Power. The paper reports costs at that size. The Qwen comparisons use separate candidate pools.
