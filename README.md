@@ -12,3 +12,11 @@ diff -u replay.json results.json
 ```
 
 For votes with the same winner, compare `same_before` with `same_after` and `same_free_before` with `same_free_after`. For all contested votes, `unit_calls_*` and `fixed_calls_*` count queries at the two exponents. The suffix `pair` denotes eager scoring and `opt` gives the minimum under generation order within each answer.
+
+To isolate lazy scoring on unchanged votes, add this line immediately before `band =` in `compare` and run again:
+
+```python
+    st["same_lazy"] += certified_vote(vals, [1]*len(vals), list(map(math.exp, scores)).__getitem__, "lazy")[1]
+```
+
+At 64 solutions, `same_lazy` is 5,571 and `same_free_after` is 7,485 on the same 413 questions.
