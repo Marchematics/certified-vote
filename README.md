@@ -1,0 +1,14 @@
+# Certifying a weighted vote
+
+Find the winning answer without scoring every solution. `certified_vote.py` takes answers in generation order, query costs and a callback that returns a solution weight. Set `mode="lazy"` to request one score at a time.
+
+## Reproduce the MATH-500 tables
+
+Use Python 3.10 and PyArrow 25.0.1. From the [public completion archive](https://huggingface.co/datasets/HuggingFaceH4/Llama-3.2-3B-Instruct-best-of-N-completions/tree/ececaacab21564bc1b89c334e14185d8f4e605eb), select the seed 1 directory with 256 completions, temperature 0.8 and aggregation strategy last. Run from the directory containing the scripts:
+
+```sh
+python aij_replay.py train-00000-of-00001.parquet > results.json
+diff -u replay.json results.json
+```
+
+For votes with the same winner, compare `same_before` with `same_after` and `same_free_before` with `same_free_after`. For all contested votes, `unit_calls_*` and `fixed_calls_*` count queries at the two exponents. The suffix `pair` denotes eager scoring and `opt` gives the minimum under generation order within each answer.
