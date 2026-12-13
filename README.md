@@ -2,6 +2,14 @@
 
 Find the winning answer without scoring every solution. `certified_vote.py` takes answers in generation order, query costs and a callback that returns a solution weight. Set `mode="lazy"` to request one score at a time.
 
+## Reuse a score across scales
+
+In `scale_queries.py`, `requested_scales(answers, costs, query, scales)` takes an iterable of increasing functions from the unit interval onto itself. It yields each winner and cumulative cost. The eager rule carries forward scores and unused balances.
+
+For a scale chosen later, `all_scales(answers, query)` returns the scores to keep, indexed by solution. Missing entries may be treated as zero for exact comparisons. With scores strictly between zero and one, the record has minimum cost in generation order within answers.
+
+Run the small unit cases with `python -m unittest test_scale_queries`.
+
 ## Reproduce the MATH-500 tables
 
 Use Python 3.10 and PyArrow 25.0.1. From the [public completion archive](https://huggingface.co/datasets/HuggingFaceH4/Llama-3.2-3B-Instruct-best-of-N-completions/tree/ececaacab21564bc1b89c334e14185d8f4e605eb), select the seed 1 directory with 256 completions, temperature 0.8 and aggregation strategy last. Run from the directory containing the scripts:
